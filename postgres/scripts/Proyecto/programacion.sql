@@ -138,7 +138,86 @@ BEGIN
     )
     RETURNING id INTO v_id_prestamo; --Devuelve el id del pretamo y lo guarda en la variable interna
 
-    RAISE NOTICE 'Préstamo % registrado: ejemplar %, devolver el %', --Genera un mensaje de prestamo registado con los datos 
+    RAISE NOTICE 'Préstamo % registrado: ejemplar %, devolver el %', --Genera un mensaje de prestamo registado con los datos
         v_id_prestamo, v_numero_ejemplar, CURRENT_DATE + 14;
+END;
+$$;
+
+-- ============================================================================
+-- PROCEDIMIENTO ALMACENADO: registrar_devolucion
+-- ============================================================================
+-- Caso de uso:
+--   El lector entrega el libro en el mostrador y el bibliotecario registra la
+--   devolución del préstamo.
+--
+-- Reglas del Documento del Proyecto que implementa:
+--   1. Sección 3.1 (Alcance Funcional - Devoluciones):
+--      "Registrar la devolución de un libro, actualizando disponibilidad y, si
+--      aplica, el estado de mora del préstamo."
+--      -> Desde el Hito 3 la disponibilidad y la mora no se guardan en columnas:
+--         las calculan las vistas ejemplar_estado y prestamo_estado a partir de
+--         la tabla devolucion. Al insertar la devolución, la copia pasa sola a
+--         'disponible' y el préstamo a 'devuelto' (sin UPDATE adicional).
+--   2. Sección 3.2 (Reglas de Negocio - Flujo de mostrador y roles):
+--      "El registro de un préstamo o devolución lo realiza el bibliotecario."
+--      -> Valida que el bibliotecario exista, esté activo y tenga ese rol.
+--   3. Un préstamo solo se devuelve una vez:
+--      -> Valida que el préstamo exista y que no tenga ya una devolución.
+--
+-- Justificación del mecanismo (S21, Sección 8):
+--   Es un caso de uso completo del mostrador, igual que registrar_prestamo.
+--   Si una validación falla, RAISE EXCEPTION deshace toda la operación.
+--   Se basa en el registrar_devolucion de la demo S21 (sección 5.1), adaptado
+--   a nuestro esquema, donde la devolución es una fila en la tabla devolucion.
+--
+-- Parámetros de entrada:
+--   * p_id_prestamo             (integer): Id del préstamo que se devuelve.
+--   * p_documento_bibliotecario (varchar): Documento del funcionario que la registra.
+-- ============================================================================
+CREATE OR REPLACE PROCEDURE registrar_devolucion(
+    p_id_prestamo             integer,
+    p_documento_bibliotecario varchar
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_bibliotecario  integer;
+    v_fecha_esperada    date;
+BEGIN
+    -- 1. Validar que el bibliotecario exista y tenga el rol correspondiente
+    SELECT u.id INTO v_id_bibliotecario
+    FROM usuario u
+    JOIN rol r ON r.id = u.id_rol
+    WHERE u.documento = p_documento_bibliotecario AND r.nombre = 'bibliotecario' AND u.activo = true;
+
+    IF v_id_bibliotecario IS NULL THEN
+        RAISE EXCEPTION 'El bibliotecario con documento % no existe, está inactivo o no tiene rol de bibliotecario', p_documento_bibliotecario;
+    END IF;
+
+    -- 2. Validar que el préstamo exista (y guardar su fecha esperada)
+    SELECT p.fecha_esperada_devolucion INTO v_fecha_esperada
+    FROM prestamo p
+    WHERE p.id = p_id_prestamo;
+
+    IF NOT FOUND THEN -- FOUND es falso si el SELECT no encontró ninguna fila
+        RAISE EXCEPTION 'El préstamo % no existe', p_id_prestamo;
+    END IF;
+
+    -- 3. Validar que el préstamo no haya sido devuelto antes
+    IF EXISTS (SELECT 1 FROM devolucion d WHERE d.id_prestamo = p_id_prestamo) THEN
+        RAISE EXCEPTION 'El préstamo % ya fue devuelto', p_id_prestamo;
+    END IF;
+
+    -- 4. Registrar la devolución con la fecha de hoy
+    INSERT INTO devolucion (id_prestamo, id_bibliotecario, fecha_devolucion)
+    VALUES (p_id_prestamo, v_id_bibliotecario, CURRENT_DATE);
+
+    -- 5. Informar si se devolvió a tiempo o con retraso (mora)
+    IF CURRENT_DATE > v_fecha_esperada THEN
+        RAISE NOTICE 'Préstamo % devuelto con % días de retraso (estaba en mora)',
+            p_id_prestamo, CURRENT_DATE - v_fecha_esperada;
+    ELSE
+        RAISE NOTICE 'Préstamo % devuelto a tiempo', p_id_prestamo;
+    END IF;
 END;
 $$;

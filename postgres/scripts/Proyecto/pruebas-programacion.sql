@@ -54,3 +54,51 @@ CALL registrar_prestamo('1000000001', '9780000000004', '9000000001');
 -- ----------------------------------------------------------------------------
 \echo '>>> Prueba 6: Lector supera límite de 3 (esperado: ERROR ya tiene 3 préstamos activos)'
 CALL registrar_prestamo('1000000001', '9780000000006', '9000000001');
+
+\echo '=================================================================='
+\echo 'BATERÍA DE PRUEBAS: PROCEDIMIENTO registrar_devolucion'
+\echo '=================================================================='
+
+-- Se usa el préstamo #12 de Camila (1000000005): Pedro Páramo, ejemplar 1,
+-- abierto y vencido hace 2 días según datos-prueba.sql.
+-- Los casos que fallan van primero, para que el #12 siga abierto hasta la Prueba D3.
+
+-- ----------------------------------------------------------------------------
+-- Prueba D1: Regla 3.2 - La devolución la registra el bibliotecario (Debe fallar)
+-- Santiago (1000000002) es lector, no bibliotecario
+-- ----------------------------------------------------------------------------
+\echo '>>> Prueba D1: Usuario sin rol bibliotecario (esperado: ERROR El bibliotecario con documento 1000000002 no existe, está inactivo o no tiene rol de bibliotecario)'
+CALL registrar_devolucion(12, '1000000002');
+
+-- ----------------------------------------------------------------------------
+-- Prueba D2: El préstamo debe existir (Debe fallar)
+-- ----------------------------------------------------------------------------
+\echo '>>> Prueba D2: Préstamo inexistente (esperado: ERROR El préstamo 99999 no existe)'
+CALL registrar_devolucion(99999, '9000000001');
+
+-- ----------------------------------------------------------------------------
+-- Prueba D3: Sección 3.1 - Devolución válida de un préstamo en mora (Debe pasar)
+-- Se consulta el estado antes y después: el préstamo pasa de 'en_mora' a
+-- 'devuelto' y la copia de 'prestado' a 'disponible', sin ningún UPDATE.
+-- ----------------------------------------------------------------------------
+\echo '>>> Prueba D3 (antes): estado del préstamo 12 y de su copia (esperado: en_mora / prestado)'
+SELECT pe.id, pe.estado AS estado_prestamo, ee.estado AS estado_ejemplar
+FROM prestamo_estado pe
+JOIN ejemplar_estado ee ON ee.isbn = pe.isbn AND ee.numero_ejemplar = pe.numero_ejemplar
+WHERE pe.id = 12;
+
+\echo '>>> Prueba D3: Camila devuelve Pedro Páramo (esperado: ÉXITO, NOTICE devuelto con 2 días de retraso)'
+CALL registrar_devolucion(12, '9000000001');
+
+\echo '>>> Prueba D3 (después): estado del préstamo 12 y de su copia (esperado: devuelto / disponible)'
+SELECT pe.id, pe.estado AS estado_prestamo, ee.estado AS estado_ejemplar
+FROM prestamo_estado pe
+JOIN ejemplar_estado ee ON ee.isbn = pe.isbn AND ee.numero_ejemplar = pe.numero_ejemplar
+WHERE pe.id = 12;
+
+-- ----------------------------------------------------------------------------
+-- Prueba D4: Un préstamo solo se devuelve una vez (Debe fallar)
+-- El #12 se acaba de devolver en la Prueba D3
+-- ----------------------------------------------------------------------------
+\echo '>>> Prueba D4: Devolver otra vez el préstamo 12 (esperado: ERROR El préstamo 12 ya fue devuelto)'
+CALL registrar_devolucion(12, '9000000001');
