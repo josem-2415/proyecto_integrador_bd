@@ -36,7 +36,8 @@ taller-bd/
 ├── entregas/                       # 📁 EVIDENCIAS Y ENTREGABLES FORMALES
 │   ├── assets/                     # Capturas de comprobación organizadas por sesión
 │   │   ├── Entrega_S14/            # Capturas de cargas CSV, bitácora y última línea de defensa
-│   │   └── Entrega_S16/            # Capturas de los 4 reportes analíticos
+│   │   ├── Entrega_S16/            # Capturas de los 4 reportes analíticos
+│   │   └── Entrega_S22/            # Capturas de pruebas de procedimientos y trigger (Hito 4)
 │   ├── docs/                       # Documentación técnica de soporte
 │   │   ├── S14-mapeo-y-criterios.md
 │   │   └── S16-tabla-verificacion.md
@@ -47,11 +48,14 @@ taller-bd/
 │
 ├── postgres/                       # 📁 COMPONENTES DE BASE DE DATOS
 │   ├── init/
-│   │   └── 01_esquema.sql          # Esquema inicial limpio y normalizado (Hito 3 en FNBC)
+│   │   ├── 01_esquema.sql          # Esquema inicial limpio y normalizado (Hito 3 en FNBC)
+│   │   └── 02_programacion.sql     # Procedimientos almacenados y trigger de negocio (Hito 4)
 │   ├── scripts/                    # Scripts SQL montados en el contenedor (/scripts)
 │   │   ├── Proyecto/               # Scripts propios del proyecto de biblioteca
 │   │   │   ├── normalizacion.sql   # Migración transaccional a 3FN/FNBC (Hito 3)
 │   │   │   ├── reportes.sql        # Vistas de los 4 reportes analíticos del sistema
+│   │   │   ├── programacion.sql    # Procedimientos y trigger de préstamos/devoluciones
+│   │   │   ├── pruebas-programacion.sql # Batería automatizada de pruebas (Hito 4)
 │   │   │   ├── datos-prueba.sql    # Dataset controlado (100 préstamos) para pruebas
 │   │   │   ├── S14-carga-libros.sql
 │   │   │   ├── S14-carga-lectores.sql
@@ -64,7 +68,7 @@ taller-bd/
 │   │   └── datos/                  # Archivos CSV (semillas y datos propios)
 │   └── data/                       # Almacenamiento persistente de PostgreSQL (ignorado en git)
 │
-├── MD/                             # 📁 Guías de laboratorio y talleres del curso (S14 a S20)
+├── MD/                             # 📁 Guías de laboratorio y talleres del curso (S14 a S22)
 ├── pgadmin/                        # Configuración y conexiones persistentes de pgAdmin
 └── node/                           # Código fuente del backend / API
 ```
@@ -92,7 +96,7 @@ docker compose down
 ```
 
 ### Reiniciar la base de datos limpia desde cero
-Si se requiere regenerar la base limpia ejecutando el `01_esquema.sql` normalizado:
+Si se requiere regenerar la base limpia ejecutando `01_esquema.sql` y `02_programacion.sql`:
 ```powershell
 docker compose down
 # En Windows (PowerShell):
@@ -142,3 +146,19 @@ docker compose up -d postgres
 - **Archivos:**
   - Script de migración: [`postgres/scripts/Proyecto/normalizacion.sql`](postgres/scripts/Proyecto/normalizacion.sql)
   - Documento de Normalización: [`entregas/SQL/S20/Entrega.MD`](entregas/SQL/S20/Entrega.MD)
+
+---
+
+### 📌 Hito 4 (Sesión 22) · Lógica en la Base de Datos (Procedimientos y Triggers)
+- **Objetos implementados:** Encapsulamiento de reglas transaccionales en PL/pgSQL y última línea de defensa ante inserciones directas en `prestamo`.
+
+| Objeto | Tipo | Tabla y evento | Regla de negocio que implementa |
+| :--- | :--- | :--- | :--- |
+| `registrar_prestamo` | Procedimiento | — | Valida existencia y estado activo de lector y bibliotecario con sus roles correspondientes, verifica 0 préstamos en mora, controla el límite de máximo 3 préstamos activos simultáneos, asigna una copia física activa libre (`FOR UPDATE`) y registra el préstamo con plazo estándar de 14 días (`CURRENT_DATE + 14`). |
+| `registrar_devolucion` | Procedimiento | — | Valida existencia y rol activo del bibliotecario, comprueba que el préstamo exista y no haya sido devuelto previamente, registra la entrega en `devolucion` e informa mediante `NOTICE` si hubo días de retraso (mora). |
+| `fn_validar_prestamo` / `validar_prestamo` | Función / Trigger | `prestamo` (`BEFORE INSERT`) | Última línea de defensa ante `INSERT` directos fuera de `registrar_prestamo`: bloquea préstamos a usuarios inactivos o sin rol `lector`, lectores en mora, lectores con $\ge 3$ préstamos abiertos, ejemplares/libros dados de baja (`activo = false`) o copias con préstamo abierto. |
+
+- **Archivos y Evidencias:**
+  - Código fuente e inicialización: [`postgres/scripts/Proyecto/programacion.sql`](postgres/scripts/Proyecto/programacion.sql) y [`postgres/init/02_programacion.sql`](postgres/init/02_programacion.sql)
+  - Batería de pruebas: [`postgres/scripts/Proyecto/pruebas-programacion.sql`](postgres/scripts/Proyecto/pruebas-programacion.sql) (14 casos: pruebas de procedimientos, `INSERT` directos al trigger y verificación de cambio de estado en vistas y reportes).
+  - Capturas de comprobación: [`entregas/assets/Entrega_S22/`](entregas/assets/Entrega_S22/)
