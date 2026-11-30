@@ -102,3 +102,44 @@ WHERE pe.id = 12;
 -- ----------------------------------------------------------------------------
 \echo '>>> Prueba D4: Devolver otra vez el préstamo 12 (esperado: ERROR El préstamo 12 ya fue devuelto)'
 CALL registrar_devolucion(12, '9000000001');
+
+
+\echo '=================================================================='
+\echo 'BATERÍA DE PRUEBAS: TRIGGER validar_prestamo (INSERT directos)'
+\echo '=================================================================='
+
+-- Prueba T1: Lector en mora -> debe fallar
+-- Camila (1000000005) tiene préstamo abierto vencido en datos-prueba.sql
+\echo '>>> Prueba T1: INSERT directo de lector en mora (esperado: ERROR préstamos en mora)'
+INSERT INTO prestamo (id_lector, isbn, numero_ejemplar, id_bibliotecario, fecha_prestamo, fecha_esperada_devolucion)
+SELECT u.id, '9780000000001', 1, b.id, CURRENT_DATE, CURRENT_DATE + 14
+FROM usuario u
+CROSS JOIN usuario b
+WHERE u.documento = '1000000005' AND b.documento = '9000000001';
+
+-- Prueba T2: Lector con 3 préstamos activos -> debe fallar
+-- Si corriste las pruebas 5a-5c, Mariana (1000000001) ya tiene 3 préstamos abiertos
+\echo '>>> Prueba T2: INSERT directo con lector en límite de 3 préstamos activos (esperado: ERROR límite de 3)'
+INSERT INTO prestamo (id_lector, isbn, numero_ejemplar, id_bibliotecario, fecha_prestamo, fecha_esperada_devolucion)
+SELECT u.id, '9780000000006', 1, b.id, CURRENT_DATE, CURRENT_DATE + 14
+FROM usuario u
+CROSS JOIN usuario b
+WHERE u.documento = '1000000001' AND b.documento = '9000000001';
+
+-- Prueba T3: Copia ya prestada -> debe fallar
+-- El préstamo #11 de Valentina (1000000003) mantiene abierta la copia 4 de 9780000000001
+\echo '>>> Prueba T3: INSERT directo sobre copia ya prestada (esperado: ERROR ya tiene un préstamo abierto)'
+INSERT INTO prestamo (id_lector, isbn, numero_ejemplar, id_bibliotecario, fecha_prestamo, fecha_esperada_devolucion)
+SELECT u.id, '9780000000001', 4, b.id, CURRENT_DATE, CURRENT_DATE + 14
+FROM usuario u
+CROSS JOIN usuario b
+WHERE u.documento = '1000000006' AND b.documento = '9000000001';
+
+-- Prueba T4: Lector al día con copia libre -> debe pasar
+-- Sebastián (1000000006) no está en mora y tiene menos de 3 préstamos abiertos
+\echo '>>> Prueba T4: INSERT directo válido para Sebastián (esperado: INSERT 0 1)'
+INSERT INTO prestamo (id_lector, isbn, numero_ejemplar, id_bibliotecario, fecha_prestamo, fecha_esperada_devolucion)
+SELECT u.id, '9780000000008', 1, b.id, CURRENT_DATE, CURRENT_DATE + 14
+FROM usuario u
+CROSS JOIN usuario b
+WHERE u.documento = '1000000006' AND b.documento = '9000000001';

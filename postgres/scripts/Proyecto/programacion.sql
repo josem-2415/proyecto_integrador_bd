@@ -221,3 +221,111 @@ BEGIN
     END IF;
 END;
 $$;
+
+
+
+-- ============================================================================
+-- TRIGGER BEFORE INSERT: validar_prestamo (sobre tabla prestamo)
+-- ============================================================================
+-- Reglas del Documento del Proyecto que implementa:
+--   * Sección 3.2: Máximo 3 préstamos activos simultáneos por lector.
+--   * Sección 3.2: Un lector con préstamos en mora no puede solicitar nuevos
+--     préstamos hasta ponerse al día.
+--   * Sección 3.2: El préstamo se asocia a un lector activo y a una copia
+--     física activa y disponible (sin préstamo abierto).
+--
+-- Justificación del mecanismo (S21, Sección 8):
+--   Actúa como última línea de defensa en la base de datos ante INSERT
+--   directos sobre prestamo (fuera de registrar_prestamo), ya que una
+--   restricción CHECK o FK no puede consultar otras filas ni contar préstamos
+--   abiertos ni evaluar mora.
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_validar_prestamo()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_es_lector_activo  boolean;
+    v_tiene_mora        boolean;
+    v_prestamos_abiertos integer;
+    v_copia_valida      boolean;
+    v_copia_ocupada     boolean;
+BEGIN
+    -- 1. Verificar que NEW.id_lector corresponda a un usuario activo con rol 'lector'
+    SELECT EXISTS (
+        SELECT 1
+        FROM usuario u
+        JOIN rol r ON r.id = u.id_rol
+        WHERE u.id = NEW.id_lector
+          AND r.nombre = 'lector'
+          AND u.activo = true
+    ) INTO v_es_lector_activo;
+
+    IF NOT v_es_lector_activo THEN
+        RAISE EXCEPTION 'El usuario % no existe, está inactivo o no tiene rol de lector', NEW.id_lector;
+    END IF;
+
+    -- 2. Verificar que el lector no tenga préstamos abiertos en mora
+    SELECT EXISTS (
+        SELECT 1
+        FROM prestamo p
+        WHERE p.id_lector = NEW.id_lector
+          AND NOT EXISTS (SELECT 1 FROM devolucion d WHERE d.id_prestamo = p.id)
+          AND p.fecha_esperada_devolucion < CURRENT_DATE
+    ) INTO v_tiene_mora;
+
+    IF v_tiene_mora THEN
+        RAISE EXCEPTION 'El lector % tiene préstamos en mora y no puede recibir nuevos préstamos', NEW.id_lector;
+    END IF;
+
+    -- 3. Verificar que el lector no supere el máximo de 3 préstamos activos simultáneos
+    SELECT count(*)
+    INTO v_prestamos_abiertos
+    FROM prestamo p
+    WHERE p.id_lector = NEW.id_lector
+      AND NOT EXISTS (SELECT 1 FROM devolucion d WHERE d.id_prestamo = p.id);
+
+    IF v_prestamos_abiertos >= 3 THEN
+        RAISE EXCEPTION 'El lector % ya alcanzó el límite de 3 préstamos activos', NEW.id_lector;
+    END IF;
+
+    -- 4. Verificar que la copia física y el libro existan y estén activos
+    SELECT EXISTS (
+        SELECT 1
+        FROM ejemplar e
+        JOIN libro l ON l.isbn = e.isbn
+        WHERE e.isbn = NEW.isbn
+          AND e.numero_ejemplar = NEW.numero_ejemplar
+          AND e.activo = true
+          AND l.activo = true
+    ) INTO v_copia_valida;
+
+    IF NOT v_copia_valida THEN
+        RAISE EXCEPTION 'El ejemplar % copia % no existe o está inactivo/dado de baja',
+            NEW.isbn, NEW.numero_ejemplar;
+    END IF;
+
+    -- 5. Verificar que la copia no tenga ya un préstamo abierto
+    SELECT EXISTS (
+        SELECT 1
+        FROM prestamo p
+        WHERE p.isbn = NEW.isbn
+          AND p.numero_ejemplar = NEW.numero_ejemplar
+          AND NOT EXISTS (SELECT 1 FROM devolucion d WHERE d.id_prestamo = p.id)
+    ) INTO v_copia_ocupada;
+
+    IF v_copia_ocupada THEN
+        RAISE EXCEPTION 'El ejemplar % copia % ya tiene un préstamo abierto',
+            NEW.isbn, NEW.numero_ejemplar;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS validar_prestamo ON prestamo;
+
+CREATE TRIGGER validar_prestamo
+BEFORE INSERT ON prestamo
+FOR EACH ROW
+EXECUTE FUNCTION fn_validar_prestamo();
