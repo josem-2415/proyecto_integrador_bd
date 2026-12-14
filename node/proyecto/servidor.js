@@ -11,7 +11,7 @@ import { validarLibros, validarLectores, resumen, MAX_FILAS } from './carga-csv.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json({ limit: '2mb' }));   // admite los CSV de la carga masiva
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));   // /login sirve login.html
 
 const JWT_SECRET = process.env.JWT_SECRET ?? 'clave_secreta_grupo_80';
 

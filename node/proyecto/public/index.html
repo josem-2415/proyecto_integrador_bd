@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistema de Biblioteca · Grupo 80</title>
+  <script>
+    // La página de inicio es /login: sin sesión guardada no se muestra el sistema
+    if (!localStorage.getItem('bib_sesion')) location.replace('/login');
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -143,10 +147,10 @@
               <button onclick="logout()" class="accion mt-0.5">Cerrar sesión</button>
             </div>
           </div>
-          <button id="btn-open-login" onclick="toggleLoginModal(true)" class="btn-primario">
+          <a id="btn-open-login" href="/login" class="btn-primario">
             Iniciar Sesión
             <span class="flecha"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.4" stroke-linecap="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
-          </button>
+          </a>
         </div>
       </header>
 
@@ -486,33 +490,6 @@
     </div>
   </div>
 
-  <!-- Modal de Login -->
-  <div id="login-modal" class="hidden fixed inset-0 bg-tinta/50 backdrop-blur-sm z-40 flex items-center justify-center p-4">
-    <div role="dialog" aria-modal="true" aria-labelledby="login-titulo" class="bg-panel rounded-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.25)] max-w-md w-full p-7 space-y-6">
-      <div class="flex justify-between items-start gap-4">
-        <div>
-          <h3 id="login-titulo" class="text-2xl font-extrabold tracking-tight">Acceso al sistema</h3>
-          <p class="nota">Autenticado por PostgreSQL mediante <code>g80_autenticador</code></p>
-        </div>
-        <button onclick="toggleLoginModal(false)" aria-label="Cerrar" class="btn-icono">
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <form onsubmit="login(event)" class="space-y-4">
-        <label class="etiqueta">Correo electrónico o Documento
-          <input id="login-id" required placeholder="Ej: 1000000001 o correo@..." class="campo" />
-        </label>
-        <label class="etiqueta">Contraseña
-          <input id="login-pass" type="password" required placeholder="••••••••" class="campo" />
-        </label>
-        <button type="submit" class="btn-primario w-full">
-          Entrar
-          <span class="flecha"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.4" stroke-linecap="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
-        </button>
-      </form>
-    </div>
-  </div>
-
     <!-- Modal de Libro: ver y editar -->
   <div id="libro-modal" class="hidden fixed inset-0 bg-tinta/50 backdrop-blur-sm z-40 flex items-center justify-center p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="libro-modal-titulo" class="bg-panel rounded-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.25)] max-w-lg w-full p-7 space-y-6">
@@ -666,41 +643,22 @@
       if (sesion?.token) headers['Authorization'] = `Bearer ${sesion.token}`;
       const res = await fetch(url, { ...options, headers });
       const data = await res.json().catch(() => ({}));
+      // Token vencido o inválido: se borra la sesión y se vuelve a la página de login
+      if (res.status === 401 && sesion) {
+        localStorage.removeItem('bib_sesion');
+        location.replace('/login?expirada=1');
+        throw new Error('Tu sesión expiró');
+      }
       if (!res.ok) throw new Error(data.error || `Error HTTP ${res.status}`);
       return data;
     }
 
-    function toggleLoginModal(show) {
-      document.getElementById('login-modal').classList.toggle('hidden', !show);
-      if (show) setTimeout(() => document.getElementById('login-id').focus(), 0);
-    }
-
-    async function login(e) {
-      e.preventDefault();
-      try {
-        const data = await api('/api/login', {
-          method: 'POST',
-          body: JSON.stringify({
-            identificador: document.getElementById('login-id').value,
-            password: document.getElementById('login-pass').value
-          })
-        });
-        sesion = data;
-        localStorage.setItem('bib_sesion', JSON.stringify(sesion));
-        toggleLoginModal(false);
-        actualizarUI();
-        notify(`Bienvenido, ${sesion.usuario.nombres} (${sesion.usuario.perfil})`);
-      } catch (err) {
-        notify(err.message, true);
-      }
-    }
+    // El inicio de sesión está en login.html (POST /api/login); aquí solo se lee la sesión guardada.
 
     function logout() {
       sesion = null;
       localStorage.removeItem('bib_sesion');
-      actualizarUI();
-      showTab('catalogo');
-      notify('Sesión cerrada');
+      location.replace('/login?salida=1');
     }
 
     function actualizarUI() {
@@ -1282,10 +1240,7 @@
 
     // Cerrar los modales con Escape o al hacer clic fuera
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { toggleLoginModal(false); toggleLibroModal(false); toggleLectorModal(false); }
-    });
-    document.getElementById('login-modal').addEventListener('click', e => {
-      if (e.target.id === 'login-modal') toggleLoginModal(false);
+      if (e.key === 'Escape') { toggleLibroModal(false); toggleLectorModal(false); }
     });
     document.getElementById('libro-modal').addEventListener('click', e => {
       if (e.target.id === 'libro-modal') toggleLibroModal(false);
@@ -1297,6 +1252,10 @@
     // Arranque inicial
     cargarCatalogo();
     actualizarUI();
+    if (sesion && sessionStorage.getItem('bib_bienvenida')) {
+      sessionStorage.removeItem('bib_bienvenida');
+      notify(`Bienvenido, ${sesion.usuario.nombres} (${sesion.usuario.perfil})`);
+    }
   </script>
 </body>
 </html>
