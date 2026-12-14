@@ -100,11 +100,15 @@ app.use('/docs', apiReference({ spec: { content: openapiSpec } }));
  *             type: object
  *             required: [identificador, password]
  *             properties:
- *               identificador: { type: string, example: "admin@biblioteca.local" }
- *               password: { type: string, example: "admin123" }
+ *               identificador:
+ *                 type: string
+ *                 description: Correo electrónico o número de documento
+ *                 example: "admin@biblioteca.edu.co"
+ *               password: { type: string, example: "admin2026" }
  *     responses:
  *       200: { description: Token JWT y perfil del usuario }
- *       401: { description: Credenciales incorrectas }
+ *       400: { description: Falta el identificador o la contraseña }
+ *       401: { description: Credenciales incorrectas o cuenta inactiva }
  */
 app.post('/api/login', async (req, res) => {
   const { identificador, password } = req.body;
@@ -230,9 +234,23 @@ app.post('/api/libros', autenticar(['bibliotecario']), async (req, res) => {
  *       - in: path
  *         name: isbn
  *         required: true
- *         schema: { type: string }
+ *         schema: { type: string, example: "9780000000001" }
+ *     requestBody:
+ *       required: true
+ *       description: Solo se cambian los campos enviados; los omitidos conservan su valor.
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               titulo: { type: string, maxLength: 200, example: "Cien años de soledad" }
+ *               autor: { type: string, maxLength: 150, example: "Gabriel García Márquez" }
+ *               categoria: { type: string, maxLength: 80, example: "Novela" }
+ *               anio_publicacion: { type: integer, example: 1967 }
  *     responses:
  *       200: { description: Libro actualizado }
+ *       400: { description: Datos inválidos (por ejemplo, año fuera de rango) }
+ *       404: { description: Libro no encontrado }
  */
 app.patch('/api/libros/:isbn', autenticar(['bibliotecario']), async (req, res) => {
   const { titulo, autor, categoria, anio_publicacion } = req.body;
@@ -457,8 +475,26 @@ app.get('/api/lectores', autenticar(['bibliotecario']), async (_req, res) => {
  *     summary: Registrar un nuevo lector (g80_bibliotecario)
  *     tags: [Lectores]
  *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [documento, nombres, apellidos, correo]
+ *             properties:
+ *               documento: { type: string, example: "1000000099" }
+ *               nombres: { type: string, example: "Laura" }
+ *               apellidos: { type: string, example: "Martínez Ruiz" }
+ *               correo: { type: string, format: email, example: "laura.martinez@correo-ejemplo.edu.co" }
+ *               telefono: { type: string, example: "3001000099" }
+ *               password:
+ *                 type: string
+ *                 description: Opcional. Si no se envía, la contraseña inicial es el documento.
  *     responses:
  *       201: { description: Lector creado }
+ *       400: { description: Datos inválidos }
+ *       409: { description: El documento o el correo ya existen }
  */
 app.post('/api/lectores', autenticar(['bibliotecario']), async (req, res) => {
   const { documento, nombres, apellidos, correo, telefono, password } = req.body;
@@ -551,8 +587,22 @@ app.post('/api/lectores/carga', autenticar(['bibliotecario']), async (req, res) 
  *         name: id
  *         required: true
  *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       description: Solo se cambian los campos enviados. No permite cambiar documento, contraseña ni estado.
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               nombres: { type: string, example: "Laura" }
+ *               apellidos: { type: string, example: "Martínez Ruiz" }
+ *               correo: { type: string, format: email, example: "laura.martinez@correo-ejemplo.edu.co" }
+ *               telefono: { type: string, example: "3001000099" }
  *     responses:
  *       200: { description: Lector actualizado }
+ *       404: { description: Lector no encontrado (o el id no es de un lector) }
+ *       409: { description: El correo ya pertenece a otro usuario }
  */
 app.patch('/api/lectores/:id', autenticar(['bibliotecario']), async (req, res) => {
   const { nombres, apellidos, correo, telefono } = req.body;
@@ -733,8 +783,28 @@ app.get('/api/cuentas', autenticar(['administrador']), async (_req, res) => {
  *     summary: Crear cuenta con perfil específico (g80_administrador)
  *     tags: [Cuentas]
  *     security: [{ bearerAuth: [] }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [documento, nombres, apellidos, correo, password, perfil]
+ *             properties:
+ *               documento: { type: string, example: "9000000002" }
+ *               nombres: { type: string, example: "Andrés" }
+ *               apellidos: { type: string, example: "Gómez Silva" }
+ *               correo: { type: string, format: email, example: "andres.gomez@biblioteca.edu.co" }
+ *               telefono: { type: string, example: "3009000002" }
+ *               password: { type: string, example: "biblio2026" }
+ *               perfil:
+ *                 type: string
+ *                 enum: [bibliotecario, auditor, administrador, lector]
+ *                 example: bibliotecario
  *     responses:
  *       201: { description: Cuenta creada }
+ *       400: { description: Datos inválidos o perfil inexistente }
+ *       409: { description: El documento o el correo ya existen }
  */
 app.post('/api/cuentas', autenticar(['administrador']), async (req, res) => {
   const { documento, nombres, apellidos, correo, telefono, password, perfil } = req.body;
@@ -764,8 +834,27 @@ app.post('/api/cuentas', autenticar(['administrador']), async (req, res) => {
  *         name: id
  *         required: true
  *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       description: Solo se cambian los campos enviados. Para desactivar o reactivar basta con { "activo" false/true }.
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               nombres: { type: string, example: "Andrés" }
+ *               apellidos: { type: string, example: "Gómez Silva" }
+ *               correo: { type: string, format: email, example: "andres.gomez@biblioteca.edu.co" }
+ *               telefono: { type: string, example: "3009000002" }
+ *               password: { type: string, description: "Nueva contraseña (se guarda con hash bcrypt)" }
+ *               activo: { type: boolean, example: true }
+ *               perfil:
+ *                 type: string
+ *                 enum: [bibliotecario, auditor, administrador, lector]
  *     responses:
  *       200: { description: Cuenta actualizada }
+ *       404: { description: Cuenta no encontrada }
+ *       409: { description: El correo ya pertenece a otro usuario }
  */
 app.patch('/api/cuentas/:id', autenticar(['administrador']), async (req, res) => {
   const { nombres, apellidos, correo, telefono, password, activo, perfil } = req.body;
