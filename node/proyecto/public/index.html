@@ -38,7 +38,7 @@
       :focus-visible { outline: 2px solid #0B0B0B; outline-offset: 2px; }
     }
     @layer components {
-      .tarjeta { @apply bg-panel rounded-[28px] p-6 sm:p-7; }
+      .tarjeta { @apply bg-panel rounded-[28px] p-6 sm:p-9 lg:p-10; }
       .titulo-tarjeta { @apply text-xl font-bold tracking-tight text-tinta; }
       .nota { @apply text-[13px] text-suave mt-0.5; }
       .etiqueta { @apply flex flex-col gap-1.5 text-xs font-semibold text-suave; }
@@ -49,6 +49,31 @@
       .btn-secundario { @apply btn h-[52px] border border-tinta text-tinta hover:bg-tinta hover:text-white; }
       .btn-chip { @apply btn h-9 px-4 text-xs border border-linea bg-white text-tinta hover:border-tinta; }
       .btn-icono { @apply btn w-[46px] h-[46px] shrink-0 border border-linea bg-white text-tinta hover:border-tinta; }
+      /* Barra de búsqueda y filtros sobre cada tabla */
+      .barra-filtros { @apply flex flex-wrap items-center gap-2.5 mt-5; }
+      .buscador { @apply flex items-center gap-2 w-full sm:w-72 h-[46px] px-[18px] rounded-full border border-linea bg-white focus-within:border-tinta focus-within:ring-4 focus-within:ring-lima/60; }
+      .buscador input { @apply flex-1 min-w-0 bg-transparent outline-none text-[13px] placeholder:text-[#8A8A8A]; }
+      .filtro { @apply relative block flex-1 sm:flex-none; }
+      .filtro select { @apply w-full sm:w-auto h-[46px] pl-[18px] pr-10 rounded-full border border-linea bg-white text-[13px] font-semibold text-tinta appearance-none cursor-pointer outline-none transition-[border-color,box-shadow] duration-150 hover:border-tinta focus:border-tinta focus:ring-4 focus:ring-lima/60; }
+      .filtro > svg { @apply pointer-events-none absolute right-4 top-1/2 -translate-y-1/2; }
+      .conteo { @apply text-xs font-semibold text-suave tabular-nums sm:ml-auto; }
+
+      /* Select con estilo propio: el <select> nativo queda oculto y sigue guardando el valor */
+      .selector { @apply relative w-full inline-flex items-center justify-between gap-3 rounded-full border border-linea bg-white text-tinta text-left cursor-pointer outline-none transition-[border-color,box-shadow] duration-150 hover:border-tinta focus-visible:border-tinta focus-visible:ring-4 focus-visible:ring-lima/60; }
+      .selector[aria-expanded="true"] { @apply border-tinta ring-4 ring-lima/60; }
+      .selector .chevron { @apply shrink-0 transition-transform duration-200; }
+      .selector[aria-expanded="true"] .chevron { @apply rotate-180; }
+      .selector-filtro { @apply h-[46px] pl-[18px] pr-4 text-[13px] font-semibold sm:w-auto; }
+      .selector-campo { @apply h-12 px-5 text-sm font-medium; }
+      .menu-select { @apply absolute left-0 top-full z-20 mt-2 min-w-full w-max max-w-[320px] max-h-72 overflow-y-auto rounded-[22px] border border-linea bg-white p-1.5 shadow-[0_18px_40px_-12px_rgba(11,11,11,0.28)] origin-top; animation: menu-entra 140ms ease-out; scrollbar-width: thin; scrollbar-color: #D0D0D0 transparent; }
+      .menu-select.hacia-arriba { @apply top-auto bottom-full mt-0 mb-2 origin-bottom; }
+      .opcion-select { @apply flex items-center justify-between gap-6 rounded-full px-4 py-2.5 text-[13px] font-semibold text-tinta cursor-pointer whitespace-nowrap select-none; }
+      .opcion-select.activa { @apply bg-panel; }
+      .opcion-select[aria-selected="true"] { @apply bg-tinta text-white; }
+      .opcion-select .check { @apply w-5 h-5 rounded-full bg-lima items-center justify-center hidden; }
+      .opcion-select[aria-selected="true"] .check { @apply flex; }
+      @keyframes menu-entra { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+
       .pill { @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-extrabold tabular-nums whitespace-nowrap; }
       .pill-lima { @apply pill bg-lima text-tinta; }
       .pill-negra { @apply pill bg-tinta text-white; }
@@ -167,17 +192,34 @@
               <h2 class="titulo-tarjeta">Catálogo disponible</h2>
               <p class="nota">Consulta ejecutada con el rol de mínimo privilegio <code>g80_lector</code></p>
             </div>
-            <div class="flex gap-2.5 w-full sm:w-auto">
-              <label class="flex items-center gap-2 w-full sm:w-80 h-[46px] px-[18px] rounded-full border border-linea bg-white focus-within:border-tinta focus-within:ring-4 focus-within:ring-lima/60">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <span class="sr-only">Buscar en el catálogo</span>
-                <input id="filtro-catalogo" oninput="filtrarCatalogo()" type="text" placeholder="Buscar por título, autor, ISBN o categoría..."
-                       class="flex-1 min-w-0 bg-transparent outline-none text-[13px] placeholder:text-[#8A8A8A]" />
-              </label>
-              <button onclick="cargarCatalogo()" aria-label="Recargar catálogo" class="btn-icono">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-              </button>
+            <button onclick="cargarCatalogo()" aria-label="Recargar catálogo" class="btn-icono">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
+          </div>
+
+          <div class="barra-filtros">
+            <label class="buscador sm:w-80">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span class="sr-only">Buscar en el catálogo</span>
+              <input id="filtro-catalogo" oninput="filtrarCatalogo()" type="search" placeholder="Buscar por título, autor o ISBN..." />
+            </label>
+            <div class="filtro">
+              <span class="sr-only">Filtrar por categoría</span>
+              <select id="filtro-catalogo-categoria" onchange="filtrarCatalogo()">
+                <option value="">Todas las categorías</option>
+              </select>
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
             </div>
+            <div class="filtro">
+              <span class="sr-only">Filtrar por disponibilidad</span>
+              <select id="filtro-catalogo-disponibilidad" onchange="filtrarCatalogo()">
+                <option value="">Toda la disponibilidad</option>
+                <option value="disponible">Con ejemplares libres</option>
+                <option value="agotado">Agotados</option>
+              </select>
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <span id="conteo-catalogo" class="conteo" aria-live="polite"></span>
           </div>
 
           <div class="overflow-x-auto mt-3 -mx-1 px-1">
@@ -206,6 +248,24 @@
               <p class="nota">Consulta privada mediante función <code>prestamos_de(id)</code></p>
             </div>
             <button onclick="cargarMisPrestamos()" class="btn-chip">Actualizar</button>
+          </div>
+          <div class="barra-filtros">
+            <label class="buscador">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span class="sr-only">Buscar en mis préstamos</span>
+              <input id="filtro-mis-prestamos" oninput="renderMisPrestamos()" type="search" placeholder="Buscar por libro o ISBN..." />
+            </label>
+            <div class="filtro">
+              <span class="sr-only">Filtrar por estado</span>
+              <select id="filtro-mis-prestamos-estado" onchange="renderMisPrestamos()">
+                <option value="">Todos los estados</option>
+                <option value="activo">Activos</option>
+                <option value="en_mora">En mora</option>
+                <option value="devuelto">Devueltos</option>
+              </select>
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <span id="conteo-mis-prestamos" class="conteo" aria-live="polite"></span>
           </div>
           <div class="overflow-x-auto mt-3 -mx-1 px-1">
             <table class="tabla min-w-[720px]">
@@ -242,7 +302,7 @@
                 <input id="prestamo-isbn" required placeholder="Ej: 9780000000007" class="campo" />
               </label>
             </div>
-            <button type="submit" class="btn-primario w-full mt-auto">
+            <button type="submit" class="btn-primario w-full sm:w-auto sm:min-w-[260px] sm:self-start mt-auto">
               Confirmar Préstamo
               <span class="flecha"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.4" stroke-linecap="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
             </button>
@@ -256,7 +316,7 @@
             <label class="etiqueta">ID del Préstamo Activo
               <input id="devolucion-id" type="number" required placeholder="Ej: 1" class="campo" />
             </label>
-            <button type="submit" class="btn-secundario w-full mt-auto">Registrar Devolución</button>
+            <button type="submit" class="btn-secundario w-full sm:w-auto sm:min-w-[260px] sm:px-8 sm:self-start mt-auto">Registrar Devolución</button>
           </form>
 
           <div class="tarjeta md:col-span-2">
@@ -266,6 +326,23 @@
                 <p class="nota">Activos y en mora, desde la vista <code>prestamo_estado</code> con el rol <code>g80_bibliotecario</code>. Los vencidos aparecen primero.</p>
               </div>
               <button onclick="cargarPrestamosAbiertos()" class="btn-chip">Actualizar</button>
+            </div>
+            <div class="barra-filtros">
+              <label class="buscador sm:w-80">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span class="sr-only">Buscar en préstamos abiertos</span>
+                <input id="filtro-prestamos" oninput="renderPrestamosAbiertos()" type="search" placeholder="Buscar por libro, lector, documento o ID..." />
+              </label>
+              <div class="filtro">
+                <span class="sr-only">Filtrar por estado</span>
+                <select id="filtro-prestamos-estado" onchange="renderPrestamosAbiertos()">
+                  <option value="">Activos y en mora</option>
+                  <option value="activo">Solo activos</option>
+                  <option value="en_mora">Solo en mora</option>
+                </select>
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+              <span id="conteo-prestamos" class="conteo" aria-live="polite"></span>
             </div>
             <div class="overflow-x-auto mt-3 -mx-1 px-1">
               <table class="tabla min-w-[820px]">
@@ -301,7 +378,7 @@
                 <label class="etiqueta">Autor<input id="libro-autor" required placeholder="Autor" class="campo" /></label>
                 <label class="etiqueta">Categoría<input id="libro-categoria" required placeholder="Categoría" class="campo" /></label>
               </div>
-              <button type="submit" class="btn-primario w-full mt-2">
+              <button type="submit" class="btn-primario w-full sm:w-auto sm:min-w-[260px] sm:self-start mt-2">
                 Guardar Libro
                 <span class="flecha"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
               </button>
@@ -321,7 +398,7 @@
                 <label class="etiqueta">Correo<input id="lector-correo" type="email" required placeholder="correo@..." class="campo" /></label>
                 <label class="etiqueta">Contraseña inicial<input id="lector-pass" type="password" required placeholder="••••••••" class="campo" /></label>
               </div>
-              <button type="submit" class="btn-secundario w-full mt-2">Registrar Lector</button>
+              <button type="submit" class="btn-secundario w-full sm:w-auto sm:min-w-[260px] sm:px-8 sm:self-start mt-2">Registrar Lector</button>
             </form>
           </div>
 
@@ -340,7 +417,7 @@
                   <input id="csv-libros" type="file" accept=".csv,text/csv" required
                          class="block w-full text-sm text-suave file:mr-3 file:h-10 file:px-4 file:rounded-full file:border-0 file:bg-white file:text-tinta file:font-bold file:cursor-pointer hover:file:bg-[#F4F4F4]" />
                 </label>
-                <button type="submit" class="btn-primario w-full mt-auto">
+                <button type="submit" class="btn-primario w-full sm:w-auto sm:min-w-[260px] sm:self-start mt-auto">
                   Cargar libros
                   <span class="flecha"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
                 </button>
@@ -356,7 +433,7 @@
                   <input id="csv-lectores" type="file" accept=".csv,text/csv" required
                          class="block w-full text-sm text-suave file:mr-3 file:h-10 file:px-4 file:rounded-full file:border-0 file:bg-white file:text-tinta file:font-bold file:cursor-pointer hover:file:bg-[#F4F4F4]" />
                 </label>
-                <button type="submit" class="btn-primario w-full mt-auto">
+                <button type="submit" class="btn-primario w-full sm:w-auto sm:min-w-[260px] sm:self-start mt-auto">
                   Cargar lectores
                   <span class="flecha"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
                 </button>
@@ -394,6 +471,23 @@
               </div>
               <button onclick="cargarLectores()" class="btn-chip">Actualizar lista</button>
             </div>
+            <div class="barra-filtros">
+              <label class="buscador sm:w-80">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span class="sr-only">Buscar lectores</span>
+                <input id="filtro-lectores" oninput="renderLectores()" type="search" placeholder="Buscar por nombre, documento o correo..." />
+              </label>
+              <div class="filtro">
+                <span class="sr-only">Filtrar por estado</span>
+                <select id="filtro-lectores-estado" onchange="renderLectores()">
+                  <option value="">Todos los estados</option>
+                  <option value="activo">Activos</option>
+                  <option value="inactivo">Inactivos</option>
+                </select>
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+              <span id="conteo-lectores" class="conteo" aria-live="polite"></span>
+            </div>
             <div class="overflow-x-auto mt-3 -mx-1 px-1">
               <table class="tabla min-w-[640px]">
                 <thead>
@@ -421,9 +515,9 @@
               <label class="etiqueta">Apellidos<input id="cta-apellidos" required class="campo" /></label>
               <label class="etiqueta">Correo<input id="cta-correo" type="email" required class="campo" /></label>
               <label class="etiqueta">Contraseña<input id="cta-pass" type="password" required class="campo" /></label>
-              <label class="etiqueta">Perfil / Rol
+              <div class="etiqueta">Perfil / Rol
                 <span class="relative block">
-                  <select id="cta-perfil" class="campo appearance-none pr-10 cursor-pointer">
+                  <select id="cta-perfil" aria-label="Perfil / Rol" class="campo appearance-none pr-10 cursor-pointer">
                     <option value="lector">lector</option>
                     <option value="bibliotecario">bibliotecario</option>
                     <option value="administrador">administrador</option>
@@ -431,7 +525,7 @@
                   </select>
                   <svg aria-hidden="true" class="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
                 </span>
-              </label>
+              </div>
               <div class="sm:col-span-2">
                 <button type="submit" class="btn-primario w-full">
                   Crear Cuenta de Usuario
@@ -442,7 +536,41 @@
           </form>
 
           <div class="tarjeta">
-            <h3 class="titulo-tarjeta">Cuentas del sistema</h3>
+            <div class="flex flex-wrap justify-between items-center gap-4">
+              <div>
+                <h3 class="titulo-tarjeta">Cuentas del sistema</h3>
+                <p class="nota">Todas las cuentas, con el rol <code>g80_administrador</code> (sin acceso a <code>password_hash</code>)</p>
+              </div>
+              <button onclick="cargarCuentas()" class="btn-chip">Actualizar lista</button>
+            </div>
+            <div class="barra-filtros">
+              <label class="buscador sm:w-80">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span class="sr-only">Buscar cuentas</span>
+                <input id="filtro-cuentas" oninput="renderCuentas()" type="search" placeholder="Buscar por nombre, documento o correo..." />
+              </label>
+              <div class="filtro">
+                <span class="sr-only">Filtrar por perfil</span>
+                <select id="filtro-cuentas-perfil" onchange="renderCuentas()">
+                  <option value="">Todos los perfiles</option>
+                  <option value="lector">Lector</option>
+                  <option value="bibliotecario">Bibliotecario</option>
+                  <option value="administrador">Administrador</option>
+                  <option value="auditor">Auditor</option>
+                </select>
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+              <div class="filtro">
+                <span class="sr-only">Filtrar por estado</span>
+                <select id="filtro-cuentas-estado" onchange="renderCuentas()">
+                  <option value="">Todos los estados</option>
+                  <option value="activa">Activas</option>
+                  <option value="inactiva">Inactivas</option>
+                </select>
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+              <span id="conteo-cuentas" class="conteo" aria-live="polite"></span>
+            </div>
             <div class="overflow-x-auto mt-3 -mx-1 px-1">
               <table class="tabla min-w-[760px]">
                 <thead>
@@ -716,24 +844,166 @@
       });
     }
 
+    // --- BÚSQUEDA Y FILTROS (comunes a todas las tablas) ---
+    // Compara sin mayúsculas ni tildes: "garcia" encuentra "García"
+    const normalizar = v => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    const valorDe = id => document.getElementById(id)?.value ?? '';
+    const coincide = (texto, ...campos) => !texto || campos.some(c => normalizar(c).includes(texto));
+
+    function mostrarConteo(id, visibles, total, nombre) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = total ? (visibles === total ? `${total} ${nombre}` : `${visibles} de ${total} ${nombre}`) : '';
+    }
+
+    // --- SELECT CON ESTILO PROPIO ---
+    // El menú que abre un <select> nativo no se puede pintar con CSS, así que cada
+    // <select> se oculta y se dibuja al lado un botón + lista con los colores de la app.
+    // El <select> sigue siendo la fuente del valor: los filtros leen select.value y
+    // los onchange del HTML se disparan igual que antes.
+    const CHEVRON = '<svg aria-hidden="true" class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
+    const CHECK = '<span class="check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#0B0B0B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>';
+    let selectorAbierto = null;
+
+    function mejorarSelect(select) {
+      const contenedor = select.parentElement;
+      contenedor.classList.add('relative');
+      contenedor.querySelector(':scope > svg')?.remove();   // la flecha vieja la trae el botón
+      select.hidden = true;
+      select.tabIndex = -1;
+
+      const nombre = select.getAttribute('aria-label') || contenedor.querySelector('.sr-only')?.textContent || '';
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'selector ' + (select.classList.contains('campo') ? 'selector-campo' : 'selector-filtro');
+      boton.setAttribute('aria-haspopup', 'listbox');
+      boton.setAttribute('aria-expanded', 'false');
+      boton.innerHTML = `<span class="truncate"></span>${CHEVRON}`;
+      if (nombre) boton.setAttribute('aria-label', nombre);
+      select.after(boton);
+      select._boton = boton;
+
+      boton.addEventListener('click', () => selectorAbierto?.select === select ? cerrarSelector() : abrirSelector(select));
+      boton.addEventListener('keydown', e => {
+        const abierto = selectorAbierto?.select === select;
+        if (!abierto && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); abrirSelector(select); return; }
+        if (!abierto) return;
+        const { lista } = selectorAbierto;
+        const items = [...lista.children];
+        let i = items.findIndex(li => li.classList.contains('activa'));
+        if (e.key === 'ArrowDown') { e.preventDefault(); marcarOpcion(items, Math.min(i + 1, items.length - 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); marcarOpcion(items, Math.max(i - 1, 0)); }
+        else if (e.key === 'Home') { e.preventDefault(); marcarOpcion(items, 0); }
+        else if (e.key === 'End') { e.preventDefault(); marcarOpcion(items, items.length - 1); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegirOpcion(select, items[i]?.dataset.valor); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarSelector(); }
+        else if (e.key === 'Tab') cerrarSelector();
+      });
+
+      // Un reset del formulario (p. ej. después de crear una cuenta) también actualiza el botón
+      select.form?.addEventListener('reset', () => setTimeout(() => actualizarSelector(select)));
+      actualizarSelector(select);
+    }
+
+    function actualizarSelector(select) {
+      if (!select._boton) return;
+      select._boton.firstElementChild.textContent = select.selectedOptions[0]?.text ?? '';
+    }
+
+    function abrirSelector(select) {
+      cerrarSelector();
+      const boton = select._boton;
+      const lista = document.createElement('ul');
+      lista.className = 'menu-select';
+      lista.setAttribute('role', 'listbox');
+      lista.id = `menu-${select.id}`;
+      [...select.options].forEach(op => {
+        const li = document.createElement('li');
+        li.className = 'opcion-select';
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(op.value === select.value));
+        li.id = `${lista.id}-${op.index}`;
+        li.dataset.valor = op.value;
+        li.innerHTML = `<span></span>${CHECK}`;
+        li.firstElementChild.textContent = op.text;
+        li.addEventListener('mousedown', e => e.preventDefault());   // no le quita el foco al botón
+        li.addEventListener('click', () => elegirOpcion(select, op.value));
+        li.addEventListener('mousemove', () => marcarOpcion([...lista.children], op.index));
+        lista.append(li);
+      });
+      boton.after(lista);
+      boton.setAttribute('aria-expanded', 'true');
+      boton.setAttribute('aria-controls', lista.id);
+      // Si no cabe hacia abajo, se abre hacia arriba
+      const r = lista.getBoundingClientRect();
+      if (r.bottom > innerHeight - 8 && boton.getBoundingClientRect().top > r.height + 16) lista.classList.add('hacia-arriba');
+      selectorAbierto = { select, lista };
+      marcarOpcion([...lista.children], Math.max(select.selectedIndex, 0));
+    }
+
+    function marcarOpcion(items, i) {
+      items.forEach((li, j) => li.classList.toggle('activa', j === i));
+      if (!items[i]) return;
+      items[i].scrollIntoView({ block: 'nearest' });
+      selectorAbierto?.select._boton.setAttribute('aria-activedescendant', items[i].id);
+    }
+
+    function elegirOpcion(select, valor) {
+      cerrarSelector();
+      select._boton.focus();
+      if (valor === undefined || valor === select.value) return;
+      select.value = valor;
+      actualizarSelector(select);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function cerrarSelector() {
+      if (!selectorAbierto) return;
+      const { select, lista } = selectorAbierto;
+      lista.remove();
+      select._boton.setAttribute('aria-expanded', 'false');
+      select._boton.removeAttribute('aria-activedescendant');
+      selectorAbierto = null;
+    }
+
+    // Clic fuera del menú lo cierra
+    document.addEventListener('click', e => {
+      if (selectorAbierto && !selectorAbierto.select.parentElement.contains(e.target)) cerrarSelector();
+    });
+    document.querySelectorAll('select').forEach(mejorarSelect);
+
     // --- CATÁLOGO ---
     async function cargarCatalogo() {
       try {
         catalogoData = await api('/api/catalogo');
-        renderCatalogo(catalogoData);
+        llenarCategorias();
+        filtrarCatalogo();
       } catch (err) {
         notify(err.message, true);
       }
     }
 
+    // Opciones del select de categoría, a partir de los libros cargados
+    function llenarCategorias() {
+      const select = document.getElementById('filtro-catalogo-categoria');
+      const actual = select.value;
+      const categorias = [...new Set(catalogoData.map(l => l.categoria).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'es'));
+      select.length = 1;   // deja solo "Todas las categorías"
+      categorias.forEach(c => select.add(new Option(c, c)));
+      select.value = categorias.includes(actual) ? actual : '';
+      actualizarSelector(select);
+    }
+
     function filtrarCatalogo() {
-      const q = document.getElementById('filtro-catalogo').value.toLowerCase();
+      const q = normalizar(valorDe('filtro-catalogo'));
+      const categoria = valorDe('filtro-catalogo-categoria');
+      const disponibilidad = valorDe('filtro-catalogo-disponibilidad');
       const filtrados = catalogoData.filter(l =>
-        l.titulo.toLowerCase().includes(q) ||
-        l.autor.toLowerCase().includes(q) ||
-        l.isbn.includes(q) ||
-        l.categoria.toLowerCase().includes(q)
+        coincide(q, l.titulo, l.autor, l.isbn) &&
+        (!categoria || l.categoria === categoria) &&
+        (!disponibilidad || (disponibilidad === 'disponible' ? l.disponibles > 0 : l.disponibles <= 0))
       );
+      mostrarConteo('conteo-catalogo', filtrados.length, catalogoData.length, 'libros');
       renderCatalogo(filtrados);
     }
 
@@ -774,25 +1044,37 @@
     }
 
     // --- MIS PRÉSTAMOS ---
+    let misPrestamosData = [];
+
     async function cargarMisPrestamos() {
       try {
-        const rows = await api('/api/mis-prestamos');
-        const tbody = document.getElementById('tabla-mis-prestamos');
-        tbody.innerHTML = rows.length ? rows.map(p => `
-          <tr>
-            <td class="text-xs tabular-nums">${p.id}</td>
-            <td class="font-bold text-tinta">${p.titulo} <span class="text-xs font-medium text-suave tabular-nums">(${p.isbn})</span></td>
-            <td class="tabular-nums">#${p.numero_ejemplar}</td>
-            <td class="tabular-nums whitespace-nowrap">${p.fecha_prestamo?.slice(0,10)}</td>
-            <td class="tabular-nums whitespace-nowrap">${p.fecha_esperada_devolucion?.slice(0,10)}</td>
-            <td>
-              <span class="${p.en_mora ? 'pill-negra' : 'pill-lima'}">${p.estado}</span>
-            </td>
-          </tr>
-        `).join('') : '<tr><td colspan="6" class="p-6 text-center text-suave">No tienes préstamos registrados.</td></tr>';
+        misPrestamosData = await api('/api/mis-prestamos');
+        renderMisPrestamos();
       } catch (err) {
         notify(err.message, true);
       }
+    }
+
+    function renderMisPrestamos() {
+      const q = normalizar(valorDe('filtro-mis-prestamos'));
+      const estado = valorDe('filtro-mis-prestamos-estado');
+      const rows = misPrestamosData.filter(p =>
+        coincide(q, p.titulo, p.isbn, p.id) && (!estado || p.estado === estado)
+      );
+      mostrarConteo('conteo-mis-prestamos', rows.length, misPrestamosData.length, 'préstamos');
+      const vacio = misPrestamosData.length ? 'Ningún préstamo coincide con los filtros.' : 'No tienes préstamos registrados.';
+      document.getElementById('tabla-mis-prestamos').innerHTML = rows.length ? rows.map(p => `
+        <tr>
+          <td class="text-xs tabular-nums">${p.id}</td>
+          <td class="font-bold text-tinta">${p.titulo} <span class="text-xs font-medium text-suave tabular-nums">(${p.isbn})</span></td>
+          <td class="tabular-nums">#${p.numero_ejemplar}</td>
+          <td class="tabular-nums whitespace-nowrap">${p.fecha_prestamo?.slice(0,10)}</td>
+          <td class="tabular-nums whitespace-nowrap">${p.fecha_esperada_devolucion?.slice(0,10)}</td>
+          <td>
+            <span class="${p.en_mora ? 'pill-negra' : 'pill-lima'}">${p.estado}</span>
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="6" class="p-6 text-center text-suave">${vacio}</td></tr>`;
     }
 
     // --- BIBLIOTECARIO ---
@@ -816,9 +1098,26 @@
     }
 
     // --- PRÉSTAMOS ABIERTOS (GET /api/prestamos) ---
+    let prestamosAbiertosData = [];
+
     async function cargarPrestamosAbiertos() {
       try {
-        const rows = await api('/api/prestamos');
+        prestamosAbiertosData = await api('/api/prestamos');
+        renderPrestamosAbiertos();
+      } catch (err) {
+        notify(err.message, true);
+      }
+    }
+
+    function renderPrestamosAbiertos() {
+      const q = normalizar(valorDe('filtro-prestamos'));
+      const estado = valorDe('filtro-prestamos-estado');
+      const rows = prestamosAbiertosData.filter(p =>
+        coincide(q, p.titulo, p.isbn, p.lector, p.documento_lector, p.id) && (!estado || p.estado === estado)
+      );
+      mostrarConteo('conteo-prestamos', rows.length, prestamosAbiertosData.length, 'préstamos');
+      const vacio = prestamosAbiertosData.length ? 'Ningún préstamo coincide con los filtros.' : 'No hay préstamos abiertos.';
+      {
         document.getElementById('tabla-prestamos-abiertos').innerHTML = rows.length ? rows.map(p => `
           <tr>
             <td class="text-xs tabular-nums">${p.id}</td>
@@ -832,9 +1131,7 @@
               <button onclick="devolverPrestamo(${p.id})" class="btn-chip whitespace-nowrap">Devolver</button>
             </td>
           </tr>
-        `).join('') : '<tr><td colspan="8" class="p-6 text-center text-suave">No hay préstamos abiertos.</td></tr>';
-      } catch (err) {
-        notify(err.message, true);
+        `).join('') : `<tr><td colspan="8" class="p-6 text-center text-suave">${vacio}</td></tr>`;
       }
     }
 
@@ -1027,7 +1324,23 @@
     async function cargarLectores() {
       try {
         lectoresData = await api('/api/lectores');
-        document.getElementById('tabla-lectores').innerHTML = lectoresData.length ? lectoresData.map(u => `
+        renderLectores();
+      } catch (err) {
+        notify(err.message, true);
+      }
+    }
+
+    function renderLectores() {
+      const q = normalizar(valorDe('filtro-lectores'));
+      const estado = valorDe('filtro-lectores-estado');
+      const filas = lectoresData.filter(u =>
+        coincide(q, `${u.nombres} ${u.apellidos}`, u.documento, u.correo) &&
+        (!estado || (estado === 'activo') === u.activo)
+      );
+      mostrarConteo('conteo-lectores', filas.length, lectoresData.length, 'lectores');
+      const vacio = lectoresData.length ? 'Ningún lector coincide con los filtros.' : 'Aún no hay lectores registrados.';
+      {
+        document.getElementById('tabla-lectores').innerHTML = filas.length ? filas.map(u => `
           <tr>
             <td class="text-xs tabular-nums">${u.documento}</td>
             <td class="font-bold text-tinta">${u.nombres} ${u.apellidos}</td>
@@ -1045,9 +1358,7 @@
               </div>
             </td>
           </tr>
-        `).join('') : '<tr><td colspan="5" class="p-6 text-center text-suave">Aún no hay lectores registrados.</td></tr>';
-      } catch (err) {
-        notify(err.message, true);
+        `).join('') : `<tr><td colspan="5" class="p-6 text-center text-suave">${vacio}</td></tr>`;
       }
     }
 
@@ -1158,10 +1469,30 @@
     }
 
     // --- ADMINISTRADOR ---
+    let cuentasData = [];
+
     async function cargarCuentas() {
       try {
-        const rows = await api('/api/cuentas');
-        document.getElementById('tabla-cuentas').innerHTML = rows.map(c => `
+        cuentasData = await api('/api/cuentas');
+        renderCuentas();
+      } catch (err) {
+        notify(err.message, true);
+      }
+    }
+
+    function renderCuentas() {
+      const q = normalizar(valorDe('filtro-cuentas'));
+      const perfil = valorDe('filtro-cuentas-perfil');
+      const estado = valorDe('filtro-cuentas-estado');
+      const rows = cuentasData.filter(c =>
+        coincide(q, `${c.nombres} ${c.apellidos}`, c.documento, c.correo, c.id) &&
+        (!perfil || c.perfil === perfil) &&
+        (!estado || (estado === 'activa') === c.activo)
+      );
+      mostrarConteo('conteo-cuentas', rows.length, cuentasData.length, 'cuentas');
+      const vacio = cuentasData.length ? 'Ninguna cuenta coincide con los filtros.' : 'No hay cuentas registradas.';
+      {
+        document.getElementById('tabla-cuentas').innerHTML = rows.length ? rows.map(c => `
           <tr>
             <td class="text-xs tabular-nums">${c.id}</td>
             <td class="text-xs tabular-nums">${c.documento}</td>
@@ -1175,9 +1506,7 @@
               </button>
             </td>
           </tr>
-        `).join('');
-      } catch (err) {
-        notify(err.message, true);
+        `).join('') : `<tr><td colspan="7" class="p-6 text-center text-suave">${vacio}</td></tr>`;
       }
     }
 
