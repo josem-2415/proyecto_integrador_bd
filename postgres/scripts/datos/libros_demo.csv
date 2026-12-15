@@ -1,0 +1,18 @@
+isbn,titulo,autor,categoria,anio_publicacion,ejemplares_disponibles
+9789582000001,El coronel no tiene quien le escriba,Gabriel García Márquez,Novela,1961,3
+9789582000002,La vorágine,José Eustasio Rivera,Novela,1924,2
+9789582000003,María,Jorge Isaacs,Novela,1867,2
+9789582000004,El llano en llamas,Juan Rulfo,Cuento,1953,2
+978-958-200-0005,La ciudad y los perros,Mario Vargas Llosa,Novela,1963,3
+9789582000006,Delirio,Laura Restrepo,Novela,2004,2
+9789582000007,Una breve historia de casi todo,Bill Bryson,Divulgación científica,2003,2
+9789582000008,Ensayo sobre la ceguera,José Saramago,Novela,1995,3
+9789582000009,Kafka en la orilla,Haruki Murakami,Novela,2002,2
+9789582000010,Código limpio,Robert C. Martin,Informática,2008,1
+9789582000011,Fundamentos de bases de datos,Abraham Silberschatz,Informática,2006,4
+978958200001A,Libro con ISBN con letra,Autor de Prueba,Novela,2001,1
+9789582000013,,Autor de Prueba,Novela,2001,1
+9789582000014,Libro del futuro,Autor de Prueba,Ciencia ficción,2099,1
+9789582000015,Libro con ejemplares negativos,Autor de Prueba,Novela,2010,-2
+9789582000001,El coronel no tiene quien le escriba (repetido),Gabriel García Márquez,Novela,1961,1
+9780000000001,Cien años de soledad,Gabriel García Márquez,Novela,1967,2

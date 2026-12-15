@@ -860,19 +860,28 @@ app.patch('/api/cuentas/:id', autenticar(['administrador']), async (req, res) =>
   const { nombres, apellidos, correo, telefono, password, activo, perfil } = req.body;
   try {
     const hash = password ? await bcrypt.hash(password, 10) : null;
-    const { rows } = await pools.administrador.query(
-      `UPDATE usuario
-       SET nombres = COALESCE($1, nombres),
-           apellidos = COALESCE($2, apellidos),
-           correo = COALESCE(lower(trim($3)), correo),
-           telefono = COALESCE($4, telefono),
-           password_hash = COALESCE($5, password_hash),
-           activo = COALESCE($6, activo),
-           id_rol = COALESCE((SELECT id FROM rol WHERE nombre = $7), id_rol)
-       WHERE id = $8
-       RETURNING id, documento, nombres, apellidos, correo, telefono, activo`,
-      [nombres ?? null, apellidos ?? null, correo ?? null, telefono ?? null, hash, activo ?? null, perfil ?? null, req.params.id]
-    );
+    // g80_administrador puede ESCRIBIR password_hash pero no LEERLO (05_roles.sql, 7.3).
+    // Por eso el UPDATE principal no menciona esa columna (un COALESCE(..., password_hash)
+    // la leería y PostgreSQL rechazaría toda la sentencia con 42501), y la contraseña
+    // nueva, si llega, se guarda en un UPDATE aparte que solo la escribe.
+    const rows = await enTransaccion(pools.administrador, async (cliente) => {
+      const r = await cliente.query(
+        `UPDATE usuario
+         SET nombres = COALESCE($1, nombres),
+             apellidos = COALESCE($2, apellidos),
+             correo = COALESCE(lower(trim($3)), correo),
+             telefono = COALESCE($4, telefono),
+             activo = COALESCE($5, activo),
+             id_rol = COALESCE((SELECT id FROM rol WHERE nombre = $6), id_rol)
+         WHERE id = $7
+         RETURNING id, documento, nombres, apellidos, correo, telefono, activo`,
+        [nombres ?? null, apellidos ?? null, correo ?? null, telefono ?? null, activo ?? null, perfil ?? null, req.params.id]
+      );
+      if (hash && r.rows.length > 0) {
+        await cliente.query('UPDATE usuario SET password_hash = $1 WHERE id = $2', [hash, req.params.id]);
+      }
+      return r.rows;
+    });
     if (rows.length === 0) return res.status(404).json({ error: 'Cuenta no encontrada' });
     res.json(rows[0]);
   } catch (err) {
